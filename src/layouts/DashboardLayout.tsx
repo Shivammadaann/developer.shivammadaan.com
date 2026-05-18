@@ -31,7 +31,8 @@ import {
   Activity,
   Bell,
   Menu,
-  Home,
+  Instagram,
+  LayoutGrid,
   ArrowUpRight,
   ChevronDown,
   ChevronRight,
@@ -43,6 +44,7 @@ import {
   Store,
   AlertTriangle,
   Mail,
+  MessageCircle,
   X,
   Wallet,
 } from 'lucide-react';
@@ -50,7 +52,7 @@ import {
 const HELP_CENTER_URL = 'https://connektly.in/help/';
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'connektly-sidebar-collapsed';
 
-type NavIcon = typeof Home;
+type NavIcon = typeof LayoutGrid;
 
 type SidebarChildItem = {
   icon: NavIcon;
@@ -501,7 +503,7 @@ export default function DashboardLayout() {
     isSidebarRouteActive(location.pathname, item.path, item.activePaths, item.activePrefixes);
 
   const navStructure: SidebarItem[] = [
-    { id: 'home', type: 'link', icon: Home, label: 'Home', path: '/dashboard/home' },
+    { id: 'home', type: 'link', icon: LayoutGrid, label: 'App Drawer', path: '/dashboard/home' },
     {
       id: 'contacts-leads',
       type: 'dropdown',
@@ -531,6 +533,21 @@ export default function DashboardLayout() {
       isOpen: isInboxOpen,
       toggle: () => setIsInboxOpen((current) => !current),
       children: [
+        {
+          icon: MessageSquare,
+          label: 'WhatsApp Business',
+          path: '/dashboard/inbox/whatsapp',
+        },
+        {
+          icon: MessageCircle,
+          label: 'Messenger Inbox',
+          path: '/dashboard/inbox/messenger',
+        },
+        {
+          icon: Instagram,
+          label: 'Instagram Inbox',
+          path: '/dashboard/inbox/instagram',
+        },
         {
           icon: MessageSquare,
           label: 'All Conversations',

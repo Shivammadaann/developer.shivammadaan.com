@@ -81,8 +81,15 @@ interface PendingAttachment {
 
 type InboxThreadFilter = 'all' | 'unread' | 'starred';
 type InboxChannelFilter = 'all' | 'whatsapp' | 'instagram' | 'messenger';
+type InboxLockedChannel = Exclude<InboxChannelFilter, 'all'>;
 type TemplateMediaHeaderType = 'IMAGE' | 'VIDEO' | 'DOCUMENT';
 type ContactDetailsSection = 'contact' | 'labels' | 'crm';
+type InboxProps = {
+  defaultChannel?: InboxChannelFilter;
+  lockedChannel?: InboxLockedChannel;
+  title?: string;
+  description?: string;
+};
 
 interface HeaderMediaPreviewMetadata {
   previewUrl?: string;
@@ -2184,7 +2191,12 @@ function MessageBubble({
   );
 }
 
-export default function Inbox() {
+export default function Inbox({
+  defaultChannel = 'all',
+  lockedChannel,
+  title,
+  description,
+}: InboxProps = {}) {
   const { bootstrap, setBootstrap } = useAppData();
   const { startOutgoingCall } = useCallManager();
   const shouldReduceMotion = useReducedMotion();
@@ -2198,7 +2210,7 @@ export default function Inbox() {
   const [messagesLoadedForThreadId, setMessagesLoadedForThreadId] = useState<string | null>(null);
   const [messageInput, setMessageInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [channelFilter, setChannelFilter] = useState<InboxChannelFilter>('all');
+  const [channelFilter, setChannelFilter] = useState<InboxChannelFilter>(() => lockedChannel || defaultChannel);
   const [isNewChatModalOpen, setIsNewChatModalOpen] = useState(false);
   const [isAddLabelModalOpen, setIsAddLabelModalOpen] = useState(false);
   const [isExpiredWindowInfoOpen, setIsExpiredWindowInfoOpen] = useState(false);
@@ -2329,7 +2341,17 @@ export default function Inbox() {
     ? 'Chats are marked as expired 24 hours after the last received customer message. WhatsApp allows only template messages to be sent in such chats.'
     : `${activeThreadChannelLabel} chats are marked as expired 24 hours after the last received customer message. You can reply after the customer sends a new message.`;
   const selectedChannelFilterLabel = CHANNEL_FILTER_OPTIONS.find((option) => option.id === channelFilter)?.label || 'All channels';
+  const inboxTitle = title || (lockedChannel ? `${getChannelLabel(lockedChannel)} Inbox` : 'Inbox');
   const shouldHideThreadList = (isMobileViewport && mobileView !== 'threads') || (!isMobileViewport && isThreadListCollapsed);
+
+  useEffect(() => {
+    const nextChannelFilter = lockedChannel || defaultChannel;
+    setChannelFilter(nextChannelFilter);
+    setThreadFilter('all');
+    setSearchQuery('');
+    setSelectedThreadId(null);
+    setMobileView('threads');
+  }, [defaultChannel, lockedChannel]);
 
   useEscapeKey(
     Boolean(
@@ -2883,6 +2905,7 @@ export default function Inbox() {
       })
       .sort(sortThreadsReverseChronological);
   }, [channelFilter, conversations, deferredQuery, starredThreadIdSet, threadFilter]);
+  const inboxDescription = description || `${filteredThreads.length} conversations`;
 
   useEffect(() => {
     if (filteredThreads.length === 0) {
@@ -3589,8 +3612,8 @@ export default function Inbox() {
         <div className="border-b border-gray-100 p-4">
           <div className="mb-4 flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-xl font-bold text-gray-900">Inbox</h2>
-              <p className="mt-0.5 text-xs text-gray-500">{filteredThreads.length} conversations</p>
+              <h2 className="text-xl font-bold text-gray-900">{inboxTitle}</h2>
+              <p className="mt-0.5 text-xs text-gray-500">{inboxDescription}</p>
             </div>
             <div className="flex w-full gap-2 sm:w-auto">
               <button
@@ -3639,26 +3662,33 @@ export default function Inbox() {
             ))}
           </div>
 
-          <div className="mt-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-1">
-              {CHANNEL_FILTER_OPTIONS.map((option) => (
-              <button
-                key={option.id}
-                onClick={() => setChannelFilter(option.id)}
-                className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-200 ease-out hover:scale-105 active:scale-[0.96] ${
-                  channelFilter === option.id
-                    ? 'bg-[#5b45ff] text-white'
-                    : 'text-gray-500 hover:bg-gray-100 hover:text-gray-800'
-                }`}
-                aria-label={`Show ${option.label}`}
-                title={option.label}
-              >
-                {option.icon ? <ChannelBrandIcon channel={option.icon} className="h-5 w-5" alt="" /> : <MessageSquareText className="h-4 w-4" />}
-              </button>
-              ))}
+          {lockedChannel ? (
+            <div className="mt-3 inline-flex items-center gap-2 rounded-xl bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-600">
+              <ChannelBrandIcon channel={lockedChannel} className="h-4 w-4" alt="" />
+              <span>{selectedChannelFilterLabel}</span>
             </div>
-            <span className="truncate text-[11px] font-medium text-gray-500">{selectedChannelFilterLabel}</span>
-          </div>
+          ) : (
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-1">
+                {CHANNEL_FILTER_OPTIONS.map((option) => (
+                <button
+                  key={option.id}
+                  onClick={() => setChannelFilter(option.id)}
+                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition-all duration-200 ease-out hover:scale-105 active:scale-[0.96] ${
+                    channelFilter === option.id
+                      ? 'bg-[#5b45ff] text-white'
+                      : 'text-gray-500 hover:bg-gray-100 hover:text-gray-800'
+                  }`}
+                  aria-label={`Show ${option.label}`}
+                  title={option.label}
+                >
+                  {option.icon ? <ChannelBrandIcon channel={option.icon} className="h-5 w-5" alt="" /> : <MessageSquareText className="h-4 w-4" />}
+                </button>
+                ))}
+              </div>
+              <span className="truncate text-[11px] font-medium text-gray-500">{selectedChannelFilterLabel}</span>
+            </div>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto scrollbar-hide">

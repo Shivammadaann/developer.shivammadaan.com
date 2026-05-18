@@ -202,6 +202,36 @@ export default function App() {
               <Route index element={<Navigate to="/dashboard/home" replace />} />
               <Route path="home" element={<Home />} />
               <Route path="inbox" element={<Inbox />} />
+              <Route
+                path="inbox/whatsapp"
+                element={
+                  <Inbox
+                    lockedChannel="whatsapp"
+                    title="WhatsApp Business"
+                    description="Dedicated WhatsApp Business conversations."
+                  />
+                }
+              />
+              <Route
+                path="inbox/messenger"
+                element={
+                  <Inbox
+                    lockedChannel="messenger"
+                    title="Messenger Inbox"
+                    description="Dedicated Facebook Messenger conversations."
+                  />
+                }
+              />
+              <Route
+                path="inbox/instagram"
+                element={
+                  <Inbox
+                    lockedChannel="instagram"
+                    title="Instagram Inbox"
+                    description="Dedicated Instagram DM conversations."
+                  />
+                }
+              />
               <Route path="inbox/email" element={<EmailInbox />} />
               <Route path="analytics" element={<Navigate to="/dashboard/home" replace />} />
               <Route path="insights" element={<Insights />} />
