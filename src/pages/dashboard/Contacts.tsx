@@ -1,16 +1,25 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import {
+  ArrowRight,
+  CalendarDays,
+  CheckCircle2,
   CirclePlus,
+  Clock3,
   Download,
   Eye,
   FileUp,
+  History,
   Loader2,
+  MessageSquareText,
   Pencil,
   Search,
   Trash2,
   User,
+  Users,
+  Webhook,
   X,
 } from 'lucide-react';
 import { appApi } from '../../lib/api';
@@ -38,9 +47,15 @@ import {
   LEAD_STATUS_OPTIONS,
   normalizeConversationThreadStatus,
 } from '../../lib/lead-status';
-import type { ConversationThread, WorkspaceTeamMember } from '../../lib/types';
+import type {
+  ConversationMessage,
+  ConversationThread,
+  MetaLeadCaptureSetupResponse,
+  WorkspaceTeamMember,
+} from '../../lib/types';
 
 const STATUS_OPTIONS: ConversationThread['status'][] = [...LEAD_STATUS_OPTIONS];
+const STAGE_FILTER_OPTIONS: Array<'all' | ConversationThread['status']> = ['all', ...STATUS_OPTIONS];
 const PRIORITY_OPTIONS: ConversationThread['priority'][] = ['Low', 'Medium', 'High'];
 
 interface ContactFormState {
@@ -121,6 +136,24 @@ function getPriorityClassName(priority: ConversationThread['priority']) {
 
 function getStatusClassName(status: ConversationThread['status']) {
   return getConversationThreadStatusClassName(status);
+}
+
+function getTimestamp(value: string | null) {
+  if (!value) {
+    return 0;
+  }
+
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? 0 : parsed;
+}
+
+function formatDateTime(value: string | null) {
+  if (!value) {
+    return 'Not available';
+  }
+
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Not available' : date.toLocaleString();
 }
 
 function normalizeCsvHeader(value: string) {
@@ -478,6 +511,7 @@ export default function Contacts() {
   const defaultOwner = bootstrap?.profile?.fullName || '';
   const preferredCountryCode = bootstrap?.profile?.countryCode || null;
   const [searchQuery, setSearchQuery] = useState('');
+  const [stageFilter, setStageFilter] = useState<'all' | ConversationThread['status']>('all');
   const deferredQuery = useDeferredValue(searchQuery);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -487,11 +521,49 @@ export default function Contacts() {
   const [editContactId, setEditContactId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState<ContactFormState>(() => buildForm(null, defaultOwner, preferredCountryCode));
   const [deleteContactId, setDeleteContactId] = useState<string | null>(null);
+  const [timelineContactId, setTimelineContactId] = useState<string | null>(null);
+  const [timelineMessages, setTimelineMessages] = useState<ConversationMessage[]>([]);
+  const [isTimelineLoading, setIsTimelineLoading] = useState(false);
+  const [timelineError, setTimelineError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [metaLeadSetup, setMetaLeadSetup] = useState<MetaLeadCaptureSetupResponse | null>(null);
+  const [isMetaLeadSetupLoading, setIsMetaLeadSetupLoading] = useState(true);
+  const [metaLeadSetupError, setMetaLeadSetupError] = useState<string | null>(null);
   const [teamMembers, setTeamMembers] = useState<WorkspaceTeamMember[]>([]);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadMetaLeadCaptureSetup = async () => {
+      try {
+        setIsMetaLeadSetupLoading(true);
+        setMetaLeadSetupError(null);
+        const response = await appApi.getMetaLeadCaptureSetup();
+
+        if (isMounted) {
+          setMetaLeadSetup(response);
+        }
+      } catch (nextError) {
+        if (isMounted) {
+          setMetaLeadSetup(null);
+          setMetaLeadSetupError(nextError instanceof Error ? nextError.message : 'Failed to load Meta Lead Capture setup.');
+        }
+      } finally {
+        if (isMounted) {
+          setIsMetaLeadSetupLoading(false);
+        }
+      }
+    };
+
+    void loadMetaLeadCaptureSetup();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     let isMounted = true;
@@ -517,14 +589,56 @@ export default function Contacts() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!timelineContactId) {
+      setTimelineMessages([]);
+      setTimelineError(null);
+      setIsTimelineLoading(false);
+      return;
+    }
+
+    let isMounted = true;
+
+    const loadTimeline = async () => {
+      try {
+        setIsTimelineLoading(true);
+        setTimelineError(null);
+        const response = await appApi.getMessages(timelineContactId, { markRead: false });
+
+        if (isMounted) {
+          setTimelineMessages(response.messages);
+        }
+      } catch (nextError) {
+        if (isMounted) {
+          setTimelineError(nextError instanceof Error ? nextError.message : 'Failed to load the contact timeline.');
+          setTimelineMessages([]);
+        }
+      } finally {
+        if (isMounted) {
+          setIsTimelineLoading(false);
+        }
+      }
+    };
+
+    void loadTimeline();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [timelineContactId]);
+
   const filteredContacts = useMemo(() => {
     const normalizedQuery = deferredQuery.trim().toLowerCase();
 
-    if (!normalizedQuery) {
-      return contacts;
-    }
-
     return contacts.filter((contact) => {
+      if (stageFilter !== 'all' && contact.status !== stageFilter) {
+        return false;
+      }
+
+      if (!normalizedQuery) {
+        return true;
+      }
+
       const haystack = [
         contact.contactName,
         contact.displayPhone,
@@ -533,6 +647,8 @@ export default function Contacts() {
         contact.email,
         contact.source,
         contact.remark,
+        contact.status,
+        contact.priority,
         contact.labels.join(' '),
       ]
         .filter(Boolean)
@@ -540,12 +656,51 @@ export default function Contacts() {
         .toLowerCase();
 
       return haystack.includes(normalizedQuery);
-    });
-  }, [contacts, deferredQuery]);
+    }).sort((left, right) => getTimestamp(right.updatedAt || right.createdAt) - getTimestamp(left.updatedAt || left.createdAt));
+  }, [contacts, deferredQuery, stageFilter]);
+
+  const contactStats = useMemo(
+    () => ({
+      total: contacts.length,
+      newLeads: contacts.filter((contact) => contact.status === 'New Lead').length,
+      followUps: contacts.filter((contact) => contact.status === 'Follow up Required').length,
+      converted: contacts.filter((contact) => contact.status === 'Converted').length,
+    }),
+    [contacts],
+  );
+  const metaLeadContactCount = useMemo(
+    () =>
+      contacts.filter((contact) => {
+        const source = contact.source?.trim().toLowerCase() || '';
+        return source.includes('meta') || contact.labels.some((label) => label.trim().toLowerCase() === 'meta lead');
+      }).length,
+    [contacts],
+  );
+  const isMetaLeadCaptureReady = Boolean(
+    metaLeadSetup?.config.status === 'ready' &&
+      metaLeadSetup.config.verifiedAt &&
+      metaLeadSetup.config.pageIds.length &&
+      metaLeadSetup.config.accessTokenLast4,
+  );
+  const metaLeadCaptureStatus = isMetaLeadSetupLoading
+    ? 'Checking'
+    : isMetaLeadCaptureReady
+      ? 'Ready'
+      : metaLeadSetup?.config.status === 'error'
+        ? 'Needs attention'
+        : 'Setup needed';
+  const metaLeadCaptureStatusClassName = isMetaLeadSetupLoading
+    ? 'border border-slate-200 bg-slate-100 text-slate-700'
+    : isMetaLeadCaptureReady
+      ? 'border border-emerald-100 bg-emerald-50 text-emerald-700'
+      : metaLeadSetup?.config.status === 'error'
+        ? 'border border-rose-100 bg-rose-50 text-rose-700'
+        : 'border border-amber-100 bg-amber-50 text-amber-700';
 
   const viewContact = contacts.find((contact) => contact.id === viewContactId) || null;
   const editContact = contacts.find((contact) => contact.id === editContactId) || null;
   const deleteContact = contacts.find((contact) => contact.id === deleteContactId) || null;
+  const timelineContact = contacts.find((contact) => contact.id === timelineContactId) || null;
   const createOwnerOptions = useMemo(
     () => buildOwnerOptions(teamMembers, [defaultOwner, createForm.ownerName]),
     [createForm.ownerName, defaultOwner, teamMembers],
@@ -764,23 +919,141 @@ export default function Contacts() {
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">Contacts</h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Search, import, export, and manage your contact list from one compact table.
-        </p>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Contacts</h1>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-gray-500">
+            Manage contact records and lead movement from one workspace.
+          </p>
+        </div>
+        <div className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3 py-2 text-xs font-semibold text-gray-600 shadow-sm ring-1 ring-gray-100">
+          {filteredContacts.length} shown
+        </div>
       </div>
 
-      <div className="space-y-4 rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="Search by name, phone, owner, label, source, or remark"
-            className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-[#5b45ff] focus:ring-1 focus:ring-[#5b45ff]"
-          />
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {[
+          { label: 'Total contacts', value: contactStats.total, icon: Users, iconClassName: 'bg-[#eef2ff] text-[#4338ca]' },
+          { label: 'New leads', value: contactStats.newLeads, icon: Clock3, iconClassName: 'bg-emerald-50 text-emerald-700' },
+          { label: 'Follow-ups', value: contactStats.followUps, icon: CalendarDays, iconClassName: 'bg-amber-50 text-amber-700' },
+          { label: 'Converted', value: contactStats.converted, icon: CheckCircle2, iconClassName: 'bg-violet-50 text-violet-700' },
+        ].map((item) => {
+          const Icon = item.icon;
+
+          return (
+            <div key={item.label} className="rounded-3xl border border-gray-100 bg-white p-4 shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-medium text-gray-500">{item.label}</p>
+                <div className={`flex h-9 w-9 items-center justify-center rounded-2xl ${item.iconClassName}`}>
+                  <Icon className="h-4 w-4" />
+                </div>
+              </div>
+              <p className="mt-4 text-2xl font-bold text-gray-900">{item.value}</p>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex min-w-0 items-start gap-4">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-700">
+              <Webhook className="h-6 w-6" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-base font-semibold text-gray-900">Meta Lead Capture</h2>
+                <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${metaLeadCaptureStatusClassName}`}>
+                  {metaLeadCaptureStatus}
+                </span>
+              </div>
+              <p className="mt-1 max-w-3xl text-sm leading-6 text-gray-500">
+                Onboard Facebook lead forms and sync submitted Meta leads into this Contacts workspace.
+              </p>
+              {metaLeadSetupError ? (
+                <p className="mt-2 text-xs font-medium text-rose-600">{metaLeadSetupError}</p>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+            <div className="grid gap-3 sm:min-w-[360px] sm:grid-cols-3">
+              <div className="rounded-2xl border border-gray-100 bg-gray-50 px-3 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-400">Captured</p>
+                <p className="mt-1 text-lg font-bold text-gray-900">{metaLeadContactCount}</p>
+              </div>
+              <div className="rounded-2xl border border-gray-100 bg-gray-50 px-3 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-400">Pages</p>
+                <p className="mt-1 text-lg font-bold text-gray-900">{metaLeadSetup?.config.pageIds.length || 0}</p>
+              </div>
+              <div className="rounded-2xl border border-gray-100 bg-gray-50 px-3 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gray-400">Events</p>
+                <p className="mt-1 text-lg font-bold text-gray-900">{metaLeadSetup?.recentEvents.length || 0}</p>
+              </div>
+            </div>
+
+            <Link
+              to="/dashboard/contacts/meta-lead-capture"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#5b45ff] px-4 py-3 text-sm font-medium text-white shadow-lg shadow-[#5b45ff]/20 transition hover:bg-[#4a35e8]"
+            >
+              {isMetaLeadCaptureReady ? 'Manage setup' : 'Set up lead capture'}
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </div>
+
+        <div className="mt-4 grid gap-3 border-t border-gray-100 pt-4 text-sm text-gray-600 md:grid-cols-3">
+          <p>
+            Verified at Meta:{' '}
+            <span className="font-medium text-gray-900">{formatDateTime(metaLeadSetup?.config.verifiedAt || null)}</span>
+          </p>
+          <p>
+            Last webhook:{' '}
+            <span className="font-medium text-gray-900">{formatDateTime(metaLeadSetup?.config.lastWebhookAt || null)}</span>
+          </p>
+          <p>
+            Last lead sync:{' '}
+            <span className="font-medium text-gray-900">{formatDateTime(metaLeadSetup?.config.lastLeadSyncedAt || null)}</span>
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-5 rounded-3xl border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-sm font-semibold text-gray-900">Contact and lead records</p>
+          <p className="text-xs text-gray-500">
+            {filteredContacts.length} of {contacts.length} records
+          </p>
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_240px]">
+          <label className="block">
+            <span className="mb-2 block text-sm font-medium text-gray-700">Search records</span>
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search by name, phone, owner, label, source, status, priority, or remark"
+                className="w-full rounded-xl border border-gray-200 bg-gray-50 py-3 pl-10 pr-4 text-sm outline-none transition focus:border-[#5b45ff] focus:ring-1 focus:ring-[#5b45ff]"
+              />
+            </div>
+          </label>
+
+          <div className="block">
+            <span className="mb-2 block text-sm font-medium text-gray-700">Lead Status</span>
+            <DropdownSelect
+              value={stageFilter}
+              onChange={(nextStage) => setStageFilter(nextStage as 'all' | ConversationThread['status'])}
+              options={STAGE_FILTER_OPTIONS.map((stage) => ({
+                value: stage,
+                label: stage === 'all' ? 'All statuses' : stage,
+              }))}
+              ariaLabel="Filter contacts by lead status"
+              buttonClassName="rounded-xl border-gray-200 bg-gray-50 px-4 py-3 focus:border-[#5b45ff] focus:ring-[#5b45ff]/15"
+            />
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-3">
@@ -807,7 +1080,7 @@ export default function Contacts() {
             className="inline-flex items-center gap-2 rounded-xl bg-[#5b45ff] px-4 py-2.5 text-sm font-medium text-white shadow-lg shadow-[#5b45ff]/20 transition hover:bg-[#4a35e8]"
           >
             <CirclePlus className="h-4 w-4" />
-            Add New Contact
+            Add Contact
           </button>
           <input
             ref={importInputRef}
@@ -845,6 +1118,9 @@ export default function Contacts() {
                 </th>
                 <th className="px-4 py-4 text-center text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">
                   Edit
+                </th>
+                <th className="px-4 py-4 text-center text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">
+                  Timeline
                 </th>
                 <th className="px-4 py-4 text-center text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">
                   Delete
@@ -929,6 +1205,19 @@ export default function Contacts() {
                       type="button"
                       onClick={() => {
                         resetMessages();
+                        setTimelineContactId(contact.id);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-700 transition hover:bg-gray-50"
+                    >
+                      <History className="h-3.5 w-3.5" />
+                      Timeline
+                    </button>
+                  </td>
+                  <td className="px-4 py-4 text-center align-top">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetMessages();
                         setDeleteContactId(contact.id);
                       }}
                       className="inline-flex items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700 transition hover:bg-red-100"
@@ -942,7 +1231,7 @@ export default function Contacts() {
 
               {filteredContacts.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-6 py-16 text-center">
+                  <td colSpan={7} className="px-6 py-16 text-center">
                     <div className="mx-auto flex max-w-sm flex-col items-center">
                       <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gray-100 text-gray-400">
                         <User className="h-6 w-6" />
@@ -1054,6 +1343,86 @@ export default function Contacts() {
                 </p>
               </div>
             </div>
+          </ContactModalShell>
+        ) : null}
+
+        {timelineContact ? (
+          <ContactModalShell
+            title="Contact Timeline"
+            subtitle={`Conversation history for ${getContactName(timelineContact)}.`}
+            onClose={() => setTimelineContactId(null)}
+            footer={
+              <button
+                type="button"
+                onClick={() => setTimelineContactId(null)}
+                className="w-full rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+              >
+                Close
+              </button>
+            }
+          >
+            <div className="grid gap-4 md:grid-cols-3">
+              <div className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Phone</p>
+                <p className="mt-2 break-words text-sm font-medium text-gray-900">
+                  {getContactPhone(timelineContact) || 'Not available'}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Status</p>
+                <span className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${getStatusClassName(timelineContact.status)}`}>
+                  {timelineContact.status}
+                </span>
+              </div>
+              <div className="rounded-2xl border border-gray-200 bg-gray-50 px-4 py-4">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Created</p>
+                <p className="mt-2 text-sm font-medium text-gray-900">{formatDateTime(timelineContact.createdAt)}</p>
+              </div>
+            </div>
+
+            {isTimelineLoading ? (
+              <div className="flex min-h-[220px] items-center justify-center">
+                <Loader2 className="h-7 w-7 animate-spin text-[#5b45ff]" />
+              </div>
+            ) : timelineError ? (
+              <div className="mt-6 rounded-2xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                {timelineError}
+              </div>
+            ) : (
+              <div className="mt-6 space-y-4">
+                {timelineMessages.length > 0 ? (
+                  timelineMessages.map((message) => (
+                    <div key={message.id} className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex items-center gap-2">
+                          <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${
+                            message.direction === 'inbound'
+                              ? 'border border-emerald-100 bg-emerald-50 text-emerald-700'
+                              : 'border border-blue-100 bg-blue-50 text-blue-700'
+                          }`}>
+                            {message.direction === 'inbound' ? 'Inbound' : 'Outbound'}
+                          </span>
+                          <span className="text-xs font-medium uppercase tracking-[0.16em] text-gray-400">
+                            {message.messageType}
+                          </span>
+                        </div>
+                        <span className="text-xs text-gray-500">{formatDateTime(message.createdAt)}</span>
+                      </div>
+                      <p className="mt-3 whitespace-pre-wrap break-words text-sm text-gray-700">
+                        {message.body || 'No message body recorded for this event.'}
+                      </p>
+                      {message.status ? <p className="mt-2 text-xs text-gray-500">Status: {message.status}</p> : null}
+                    </div>
+                  ))
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-gray-200 bg-gray-50 px-6 py-10 text-center">
+                    <MessageSquareText className="mx-auto h-8 w-8 text-gray-300" />
+                    <p className="mt-3 text-sm font-medium text-gray-900">No timeline events</p>
+                    <p className="mt-1 text-sm text-gray-500">Messages and activity will appear here once available.</p>
+                  </div>
+                )}
+              </div>
+            )}
           </ContactModalShell>
         ) : null}
 

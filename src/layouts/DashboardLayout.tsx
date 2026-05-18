@@ -36,13 +36,13 @@ import {
   ChevronDown,
   ChevronRight,
   LogOut,
-  List,
   Package,
   Puzzle,
   Store,
   AlertTriangle,
   Mail,
   MessageCircle,
+  Webhook,
   X,
   Wallet,
 } from 'lucide-react';
@@ -81,7 +81,7 @@ type SidebarDropdownItem = {
 };
 
 type SidebarItem = SidebarLinkItem | SidebarDropdownItem;
-type DashboardAppContext = 'home' | 'whatsapp' | 'messenger' | 'instagram' | 'ads' | 'utility';
+type DashboardAppContext = 'home' | 'whatsapp' | 'messenger' | 'instagram' | 'ads' | 'email' | 'contacts' | 'utility';
 
 function isSidebarRouteActive(
   pathname: string,
@@ -134,6 +134,23 @@ function getDashboardAppContext(pathname: string): DashboardAppContext {
   }
 
   if (
+    pathname.startsWith('/dashboard/email') ||
+    pathname.startsWith('/dashboard/emails') ||
+    pathname.startsWith('/dashboard/inbox/email') ||
+    pathname.startsWith('/dashboard/templates/email')
+  ) {
+    return 'email';
+  }
+
+  if (
+    pathname.startsWith('/dashboard/contacts') ||
+    pathname.startsWith('/dashboard/leads') ||
+    pathname.startsWith('/dashboard/crm')
+  ) {
+    return 'contacts';
+  }
+
+  if (
     pathname.startsWith('/dashboard/whatsapp') ||
     pathname.startsWith('/dashboard/inbox/whatsapp') ||
     pathname === '/dashboard/inbox' ||
@@ -147,9 +164,6 @@ function getDashboardAppContext(pathname: string): DashboardAppContext {
     pathname.startsWith('/dashboard/profile') ||
     pathname.startsWith('/dashboard/channels') ||
     pathname.startsWith('/dashboard/channel-status') ||
-    pathname.startsWith('/dashboard/contacts') ||
-    pathname.startsWith('/dashboard/leads') ||
-    pathname.startsWith('/dashboard/crm') ||
     pathname.startsWith('/dashboard/billing') ||
     pathname.startsWith('/dashboard/credits/whatsapp')
   ) {
@@ -537,8 +551,6 @@ export default function DashboardLayout() {
       appDrawerLink,
       { id: 'wa-inbox', type: 'link', icon: MessageSquare, label: 'Inbox', path: '/dashboard/inbox/whatsapp', activePaths: ['/dashboard/inbox', '/dashboard/whatsapp/inbox'] },
       { id: 'wa-calls', type: 'link', icon: Phone, label: 'Calls', path: '/dashboard/calls' },
-      { id: 'wa-contacts', type: 'link', icon: Users, label: 'Contacts', path: '/dashboard/whatsapp/contacts', activePaths: ['/dashboard/contacts'] },
-      { id: 'wa-leads', type: 'link', icon: List, label: 'Leads', path: '/dashboard/whatsapp/leads', activePaths: ['/dashboard/leads', '/dashboard/crm/leads'] },
       { id: 'wa-templates', type: 'link', icon: FileText, label: 'Templates', path: '/dashboard/whatsapp/templates', activePaths: ['/dashboard/templates'] },
       { id: 'wa-campaigns', type: 'link', icon: Megaphone, label: 'Campaigns', path: '/dashboard/whatsapp/campaigns', activePaths: ['/dashboard/campaigns', '/dashboard/broadcasts'] },
       { id: 'wa-automations', type: 'link', icon: Zap, label: 'Automations', path: '/dashboard/whatsapp/automations', activePrefixes: ['/dashboard/automations'], activePaths: ['/dashboard/flows'] },
@@ -551,16 +563,12 @@ export default function DashboardLayout() {
     const messengerNav: SidebarItem[] = [
       appDrawerLink,
       { id: 'messenger-inbox', type: 'link', icon: MessageCircle, label: 'Messenger Inbox', path: '/dashboard/inbox/messenger' },
-      { id: 'messenger-contacts', type: 'link', icon: Users, label: 'Contacts', path: '/dashboard/messenger/contacts' },
-      { id: 'messenger-leads', type: 'link', icon: List, label: 'Leads', path: '/dashboard/messenger/leads', activePaths: ['/dashboard/crm/leads'] },
       { id: 'messenger-setup', type: 'link', icon: Puzzle, label: 'Messenger Setup', path: '/dashboard/messenger/setup' },
     ];
 
     const instagramNav: SidebarItem[] = [
       appDrawerLink,
       { id: 'instagram-inbox', type: 'link', icon: Instagram, label: 'Instagram Inbox', path: '/dashboard/inbox/instagram' },
-      { id: 'instagram-contacts', type: 'link', icon: Users, label: 'Contacts', path: '/dashboard/instagram/contacts' },
-      { id: 'instagram-leads', type: 'link', icon: List, label: 'Leads', path: '/dashboard/instagram/leads', activePaths: ['/dashboard/crm/leads'] },
       { id: 'instagram-setup', type: 'link', icon: Puzzle, label: 'Instagram Setup', path: '/dashboard/instagram/setup' },
     ];
 
@@ -568,8 +576,35 @@ export default function DashboardLayout() {
       appDrawerLink,
       { id: 'ads-overview', type: 'link', icon: Megaphone, label: 'Ads Overview', path: '/dashboard/ads/meta-ads-manager', activePaths: ['/dashboard/ads', '/dashboard/meta-ads', '/dashboard/meta-ads/campaigns', '/dashboard/meta-ads/budget', '/dashboard/meta-ads/analytics'] },
       { id: 'ads-create', type: 'link', icon: MessageSquare, label: 'Create Ad', path: '/dashboard/ads/manager', activePaths: ['/dashboard/ads/ctwa', '/dashboard/meta-ads/ad-accounts', '/dashboard/meta-ads/connected-pages', '/dashboard/meta-ads/leads', '/dashboard/meta-ads/forms'] },
-      { id: 'ads-leads', type: 'link', icon: List, label: 'Lead Capture', path: '/dashboard/ads/lead-capture', activePaths: ['/dashboard/crm/meta-lead-capture', '/dashboard/integrations/meta-lead-capture'] },
       { id: 'ads-connections', type: 'link', icon: Puzzle, label: 'Ads Setup', path: '/dashboard/ads/setup', activePaths: ['/dashboard/integrations'], activePrefixes: ['/dashboard/connections'] },
+    ];
+
+    const emailNav: SidebarItem[] = [
+      appDrawerLink,
+      { id: 'email-inbox', type: 'link', icon: Mail, label: 'Email Inbox', path: '/dashboard/email/inbox', activePaths: ['/dashboard/inbox/email', '/dashboard/emails/inbox'] },
+      { id: 'email-templates', type: 'link', icon: FileText, label: 'Templates', path: '/dashboard/email/templates', activePaths: ['/dashboard/emails/template-builder', '/dashboard/templates/email'] },
+      { id: 'email-setup', type: 'link', icon: Puzzle, label: 'Email Setup', path: '/dashboard/email/setup', activePaths: ['/dashboard/connections/email'] },
+    ];
+
+    const contactsNav: SidebarItem[] = [
+      appDrawerLink,
+      {
+        id: 'contacts-dashboard',
+        type: 'link',
+        icon: Users,
+        label: 'Contacts',
+        path: '/dashboard/contacts',
+        activePaths: ['/dashboard/leads', '/dashboard/crm/leads'],
+      },
+      {
+        id: 'contacts-meta-lead-capture',
+        type: 'link',
+        icon: Webhook,
+        label: 'Meta Lead Capture',
+        path: '/dashboard/contacts/meta-lead-capture',
+        activePaths: ['/dashboard/ads/lead-capture', '/dashboard/crm/meta-lead-capture', '/dashboard/integrations/meta-lead-capture'],
+        activePrefixes: ['/dashboard/contacts/meta-lead-capture'],
+      },
     ];
 
     const utilityNav: SidebarItem[] = [
@@ -588,6 +623,10 @@ export default function DashboardLayout() {
         return instagramNav;
       case 'ads':
         return adsNav;
+      case 'email':
+        return emailNav;
+      case 'contacts':
+        return contactsNav;
       case 'utility':
         return utilityNav;
       case 'home':

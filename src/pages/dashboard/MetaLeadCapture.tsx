@@ -252,10 +252,10 @@ export default function MetaLeadCapture() {
           </p>
         </div>
         <Link
-          to="/dashboard/crm/leads"
+          to="/dashboard/contacts"
           className="inline-flex items-center gap-2 rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-medium text-gray-700 shadow-sm transition hover:bg-gray-50"
         >
-          Open Lead List <ExternalLink className="h-4 w-4" />
+          Open Contacts <ExternalLink className="h-4 w-4" />
         </Link>
       </div>
 

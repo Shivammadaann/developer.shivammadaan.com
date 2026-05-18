@@ -26,7 +26,6 @@ import WalletBilling from './pages/dashboard/WalletBilling';
 import Templates from './pages/dashboard/Templates';
 import Broadcasts from './pages/dashboard/Broadcasts';
 import Contacts from './pages/dashboard/Contacts';
-import LeadList from './pages/dashboard/LeadList';
 import BusinessProfile from './pages/dashboard/BusinessProfile';
 import Catalog from './pages/dashboard/Catalog';
 import Channels from './pages/dashboard/Channels';
@@ -39,6 +38,7 @@ import DeveloperTools from './pages/dashboard/DeveloperTools';
 import Emails from './pages/dashboard/Emails';
 import MetaAds from './pages/dashboard/MetaAds';
 import MetaAdsManager from './pages/dashboard/MetaAdsManager';
+import MetaLeadCapture from './pages/dashboard/MetaLeadCapture';
 
 // Placeholder component for unimplemented dashboard routes
 const Placeholder = ({ title }: { title: string }) => (
@@ -229,8 +229,8 @@ export default function App() {
               <Route path="insights" element={<Insights />} />
               <Route path="calls" element={<Calls />} />
               <Route path="whatsapp/inbox" element={<Navigate to="/dashboard/inbox/whatsapp" replace />} />
-              <Route path="whatsapp/contacts" element={<Contacts />} />
-              <Route path="whatsapp/leads" element={<LeadList />} />
+              <Route path="whatsapp/contacts" element={<Navigate to="/dashboard/contacts" replace />} />
+              <Route path="whatsapp/leads" element={<Navigate to="/dashboard/contacts" replace />} />
               <Route path="whatsapp/templates" element={<Templates />} />
               <Route path="whatsapp/campaigns" element={<Broadcasts />} />
               <Route path="whatsapp/automations" element={<Automations />} />
@@ -240,15 +240,20 @@ export default function App() {
               <Route path="whatsapp/wallet" element={<WalletBilling />} />
               <Route path="whatsapp/setup" element={<ChannelConnection />} />
               <Route path="messenger/inbox" element={<Navigate to="/dashboard/inbox/messenger" replace />} />
-              <Route path="messenger/contacts" element={<Contacts />} />
-              <Route path="messenger/leads" element={<LeadList />} />
+              <Route path="messenger/contacts" element={<Navigate to="/dashboard/contacts" replace />} />
+              <Route path="messenger/leads" element={<Navigate to="/dashboard/contacts" replace />} />
               <Route path="messenger/setup" element={<Channels />} />
               <Route path="instagram/inbox" element={<Navigate to="/dashboard/inbox/instagram" replace />} />
-              <Route path="instagram/contacts" element={<Contacts />} />
-              <Route path="instagram/leads" element={<LeadList />} />
+              <Route path="instagram/contacts" element={<Navigate to="/dashboard/contacts" replace />} />
+              <Route path="instagram/leads" element={<Navigate to="/dashboard/contacts" replace />} />
               <Route path="instagram/setup" element={<Channels />} />
-              <Route path="leads" element={<LeadList />} />
+              <Route path="email/inbox" element={<EmailInbox />} />
+              <Route path="email/templates" element={<Emails />} />
+              <Route path="email/setup" element={<Emails />} />
+              <Route path="leads" element={<Navigate to="/dashboard/contacts" replace />} />
               <Route path="contacts" element={<Contacts />} />
+              <Route path="contacts/leads" element={<Navigate to="/dashboard/contacts" replace />} />
+              <Route path="contacts/meta-lead-capture" element={<MetaLeadCapture />} />
               <Route path="templates" element={<Templates />} />
               <Route path="campaigns" element={<Broadcasts />} />
               <Route path="broadcasts" element={<Navigate to="/dashboard/campaigns" replace />} />
@@ -256,7 +261,7 @@ export default function App() {
               <Route path="ads/manager" element={<MetaAds />} />
               <Route path="ads/meta-ads-manager" element={<MetaAdsManager />} />
               <Route path="ads/setup" element={<Integrations />} />
-              <Route path="ads/lead-capture" element={<Integrations />} />
+              <Route path="ads/lead-capture" element={<Navigate to="/dashboard/contacts/meta-lead-capture" replace />} />
               <Route path="ads/ctwa" element={<Navigate to="/dashboard/ads/manager" replace />} />
               <Route path="meta-ads" element={<Navigate to="/dashboard/ads/meta-ads-manager" replace />} />
               <Route path="meta-ads/ad-accounts" element={<Navigate to="/dashboard/ads/manager" replace />} />
@@ -281,13 +286,13 @@ export default function App() {
               <Route path="channel-status" element={<Channels />} />
               <Route path="crm/analytics" element={<Placeholder title="CRM Analytics" />} />
               <Route path="crm/reports" element={<Placeholder title="CRM Reports" />} />
-              <Route path="crm/leads" element={<Navigate to="/dashboard/leads" replace />} />
+              <Route path="crm/leads" element={<Navigate to="/dashboard/contacts" replace />} />
               <Route path="crm/pipeline" element={<Placeholder title="Pipeline" />} />
-              <Route path="crm/meta-lead-capture" element={<Navigate to="/dashboard/connections?integration=meta-lead-capture" replace />} />
+              <Route path="crm/meta-lead-capture" element={<Navigate to="/dashboard/contacts/meta-lead-capture" replace />} />
               <Route path="billing/wallet" element={<WalletBilling />} />
               <Route path="credits/whatsapp" element={<Navigate to="/dashboard/billing/wallet" replace />} />
               <Route path="integrations" element={<Integrations />} />
-              <Route path="integrations/meta-lead-capture" element={<Navigate to="/dashboard/connections?integration=meta-lead-capture" replace />} />
+              <Route path="integrations/meta-lead-capture" element={<Navigate to="/dashboard/contacts/meta-lead-capture" replace />} />
               <Route path="connections" element={<Integrations />} />
               <Route path="connections/meta" element={<Integrations />} />
               <Route path="connections/whatsapp" element={<Integrations />} />

@@ -1,43 +1,30 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   ArrowRight,
-  BarChart3,
   CheckCircle2,
-  Clock3,
-  Grid3X3,
   MessageSquareText,
   Plug,
-  Radio,
-  ShieldCheck,
-  Sparkles,
+  Users,
 } from 'lucide-react';
 import ChannelBrandIcon from '../../components/ChannelBrandIcon';
 import IntegrationBrandIcon from '../../components/IntegrationBrandIcon';
 import { useAppData } from '../../context/AppDataContext';
-import type { ConversationThread } from '../../lib/types';
+import { appApi } from '../../lib/api';
+import type { ConversationThread, EmailConnectionSummary } from '../../lib/types';
 
 type DrawerChannel = 'whatsapp' | 'messenger' | 'instagram';
 
 type DrawerApp = {
   name: string;
-  description: string;
   path: string;
-  actionLabel: string;
-  status: string;
+  setupPath: string;
   connected: boolean;
   accentClassName: string;
   icon: ReactNode;
-  primaryMetric: {
-    label: string;
-    value: string;
-  };
-  secondaryMetric: {
-    label: string;
-    value: string;
-  };
+  requiresSetup?: boolean;
 };
 
 function getThreadChannel(thread: ConversationThread): DrawerChannel {
@@ -86,19 +73,6 @@ function formatRelativeTime(value: string | null) {
   return `${diffDays}d ago`;
 }
 
-function ConnectionBadge({ connected, label }: { connected: boolean; label: string }) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
-        connected ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'
-      }`}
-    >
-      <span className={`h-1.5 w-1.5 rounded-full ${connected ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-      {label}
-    </span>
-  );
-}
-
 function AppTile({ app, index }: { app: DrawerApp; index: number }) {
   return (
     <motion.div
@@ -108,41 +82,12 @@ function AppTile({ app, index }: { app: DrawerApp; index: number }) {
     >
       <Link
         to={app.path}
-        className="group flex h-full min-h-[18rem] flex-col rounded-[28px] border border-gray-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-[#d8d2ff] hover:shadow-[0_24px_70px_rgba(15,23,42,0.12)]"
+        className="group flex h-full min-h-[13rem] flex-col items-center justify-center rounded-3xl border border-gray-100 bg-white px-5 py-6 text-center shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#d8d2ff] hover:shadow-md"
       >
-        <div className="flex items-start justify-between gap-4">
-          <div className={`flex h-16 w-16 items-center justify-center rounded-3xl ${app.accentClassName}`}>
-            {app.icon}
-          </div>
-          <ConnectionBadge connected={app.connected} label={app.status} />
+        <div className={`flex h-24 w-24 items-center justify-center rounded-[28px] ${app.accentClassName}`}>
+          {app.icon}
         </div>
-
-        <div className="mt-6 min-w-0">
-          <h2 className="text-xl font-bold tracking-tight text-gray-950">{app.name}</h2>
-          <p className="mt-2 min-h-[3rem] text-sm leading-6 text-gray-500">{app.description}</p>
-        </div>
-
-        <div className="mt-auto grid grid-cols-2 gap-4 border-t border-gray-100 pt-5">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400">
-              {app.primaryMetric.label}
-            </p>
-            <p className="mt-2 text-2xl font-bold text-gray-950">{app.primaryMetric.value}</p>
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-400">
-              {app.secondaryMetric.label}
-            </p>
-            <p className="mt-2 text-2xl font-bold text-gray-950">{app.secondaryMetric.value}</p>
-          </div>
-        </div>
-
-        <div className="mt-5 flex items-center justify-between text-sm font-semibold text-[#5b45ff]">
-          <span>{app.actionLabel}</span>
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-[#f3f0ff] transition group-hover:bg-[#5b45ff] group-hover:text-white">
-            <ArrowRight className="h-4 w-4" />
-          </span>
-        </div>
+        <h2 className="mt-5 text-base font-semibold text-gray-900">{app.name}</h2>
       </Link>
     </motion.div>
   );
@@ -152,6 +97,31 @@ export default function Home() {
   const { bootstrap } = useAppData();
   const profileName = bootstrap?.profile?.fullName || 'there';
   const conversations = bootstrap?.conversations || [];
+  const [emailConnection, setEmailConnection] = useState<EmailConnectionSummary | null>(null);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    const loadEmailConnection = async () => {
+      try {
+        const response = await appApi.getEmailConnection();
+
+        if (!isCancelled) {
+          setEmailConnection(response.connection);
+        }
+      } catch {
+        if (!isCancelled) {
+          setEmailConnection(null);
+        }
+      }
+    };
+
+    void loadEmailConnection();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
 
   const channelStats = useMemo(() => {
     const stats: Record<DrawerChannel, { total: number; unread: number; latestAt: string | null }> = {
@@ -191,135 +161,80 @@ export default function Home() {
   const apps: DrawerApp[] = [
     {
       name: 'WhatsApp Business',
-      description: 'Operate WhatsApp chats, templates, campaigns, calls, catalog, and profile workflows from the primary business channel.',
       path: '/dashboard/inbox/whatsapp',
-      actionLabel: 'Open WhatsApp',
-      status: bootstrap?.channel ? 'Connected' : 'Setup needed',
+      setupPath: '/dashboard/whatsapp/setup',
       connected: Boolean(bootstrap?.channel),
       accentClassName: 'bg-emerald-50 text-emerald-700',
-      icon: <ChannelBrandIcon channel="whatsapp" className="h-10 w-10" alt="" />,
-      primaryMetric: { label: 'Threads', value: String(channelStats.whatsapp.total) },
-      secondaryMetric: { label: 'Unread', value: String(channelStats.whatsapp.unread) },
+      icon: <ChannelBrandIcon channel="whatsapp" className="h-16 w-16" alt="" />,
     },
     {
       name: 'Messenger Inbox',
-      description: 'A dedicated Messenger workspace for Facebook Page conversations, owners, labels, and customer follow-up.',
       path: '/dashboard/inbox/messenger',
-      actionLabel: 'Open Messenger',
-      status: bootstrap?.messengerChannel ? 'Connected' : 'Connect Page',
+      setupPath: '/dashboard/messenger/setup',
       connected: Boolean(bootstrap?.messengerChannel),
       accentClassName: 'bg-blue-50 text-blue-700',
-      icon: <ChannelBrandIcon channel="messenger" className="h-10 w-10" alt="" />,
-      primaryMetric: { label: 'Threads', value: String(channelStats.messenger.total) },
-      secondaryMetric: { label: 'Unread', value: String(channelStats.messenger.unread) },
+      icon: <ChannelBrandIcon channel="messenger" className="h-16 w-16" alt="" />,
     },
     {
       name: 'Instagram Inbox',
-      description: 'A separate Instagram DM desk for professional account messages, quick replies, labels, and CRM context.',
       path: '/dashboard/inbox/instagram',
-      actionLabel: 'Open Instagram',
-      status: bootstrap?.instagramChannel ? 'Connected' : 'Connect IG',
+      setupPath: '/dashboard/instagram/setup',
       connected: Boolean(bootstrap?.instagramChannel),
       accentClassName: 'bg-pink-50 text-pink-700',
-      icon: <ChannelBrandIcon channel="instagram" className="h-10 w-10" alt="" />,
-      primaryMetric: { label: 'Threads', value: String(channelStats.instagram.total) },
-      secondaryMetric: { label: 'Unread', value: String(channelStats.instagram.unread) },
+      icon: <ChannelBrandIcon channel="instagram" className="h-16 w-16" alt="" />,
     },
     {
       name: 'Meta Ads Manager',
-      description: 'Plan, create, monitor, and optimize Meta campaigns without mixing campaign operations into the inbox.',
       path: '/dashboard/ads/meta-ads-manager',
-      actionLabel: 'Open Ads Manager',
-      status: bootstrap?.adsIntegration?.status === 'ready' ? 'Ready' : 'Connect Ads',
+      setupPath: '/dashboard/ads/setup',
       connected: bootstrap?.adsIntegration?.status === 'ready',
       accentClassName: 'bg-violet-50 text-violet-700',
-      icon: <IntegrationBrandIcon brand="ads" className="h-10 w-10" alt="" />,
-      primaryMetric: {
-        label: 'Account',
-        value: bootstrap?.adsIntegration?.adAccountName ? '1' : '0',
-      },
-      secondaryMetric: {
-        label: 'Status',
-        value: bootstrap?.adsIntegration?.status === 'ready' ? 'Live' : 'Off',
-      },
+      icon: <IntegrationBrandIcon brand="ads" className="h-16 w-16" alt="" />,
+    },
+    {
+      name: 'Contacts',
+      path: '/dashboard/contacts',
+      setupPath: '/dashboard/contacts',
+      connected: true,
+      requiresSetup: false,
+      accentClassName: 'bg-cyan-50 text-cyan-700',
+      icon: <Users className="h-16 w-16" />,
+    },
+    {
+      name: 'Email',
+      path: '/dashboard/email/inbox',
+      setupPath: '/dashboard/email/setup',
+      connected: Boolean(emailConnection),
+      accentClassName: 'bg-orange-50 text-orange-700',
+      icon: <IntegrationBrandIcon brand="email" className="h-16 w-16" alt="" />,
     },
   ];
 
-  const connectedApps = apps.filter((app) => app.connected).length;
+  const setupApps = apps.filter((app) => app.requiresSetup !== false);
+  const connectedApps = setupApps.filter((app) => app.connected).length;
   const totalUnread = channelStats.whatsapp.unread + channelStats.messenger.unread + channelStats.instagram.unread;
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">
-      <div className="overflow-hidden rounded-[32px] border border-gray-200 bg-white shadow-sm">
-        <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:p-8">
-          <div className="flex min-w-0 flex-col justify-between gap-8">
-            <div>
-              <div className="flex h-14 w-14 items-center justify-center rounded-3xl bg-[#f3f0ff] text-[#5b45ff]">
-                <Grid3X3 className="h-7 w-7" />
-              </div>
-              <h1 className="mt-6 text-3xl font-bold tracking-tight text-gray-950 sm:text-4xl">App Drawer</h1>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-gray-500 sm:text-base">
-                Welcome back, {profileName}. Choose the app you want to work in.
-              </p>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="border-t border-gray-100 pt-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Connected</p>
-                <p className="mt-2 text-2xl font-bold text-gray-950">{connectedApps}/4</p>
-              </div>
-              <div className="border-t border-gray-100 pt-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Unread</p>
-                <p className="mt-2 text-2xl font-bold text-gray-950">{totalUnread}</p>
-              </div>
-              <div className="border-t border-gray-100 pt-4">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">Latest</p>
-                <p className="mt-2 text-2xl font-bold text-gray-950">
-                  {formatRelativeTime(recentActivity[0]?.lastMessageAt || recentActivity[0]?.createdAt || null)}
-                </p>
-              </div>
-            </div>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-gray-900">App Drawer</h1>
+          <p className="mt-1 max-w-2xl text-sm leading-6 text-gray-500">
+            Welcome back, {profileName}. Choose the app you want to work in.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <div className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3 py-2 text-xs font-semibold text-gray-600 shadow-sm ring-1 ring-gray-100">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+            {connectedApps} of {setupApps.length} connected
           </div>
-
-          <div className="rounded-[28px] border border-gray-200 bg-[#f8fafc] p-5">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-bold text-gray-950">Workspace Signals</p>
-                <p className="mt-1 text-xs text-gray-500">Live routing health</p>
-              </div>
-              <Sparkles className="h-5 w-5 text-[#5b45ff]" />
-            </div>
-
-            <div className="mt-5 space-y-4">
-              <div className="flex items-center gap-3">
-                <ShieldCheck className="h-5 w-5 text-emerald-600" />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-900">Channel separation</p>
-                  <p className="truncate text-xs text-gray-500">WhatsApp, Messenger, and Instagram route independently.</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <Radio className="h-5 w-5 text-blue-600" />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-900">Conversation sync</p>
-                  <p className="truncate text-xs text-gray-500">{conversations.length} total conversations indexed.</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3">
-                <BarChart3 className="h-5 w-5 text-violet-600" />
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-900">Ads workspace</p>
-                  <p className="truncate text-xs text-gray-500">
-                    {bootstrap?.adsIntegration?.status === 'ready' ? 'Meta Ads Manager is ready.' : 'Meta Ads Manager needs connection.'}
-                  </p>
-                </div>
-              </div>
-            </div>
+          <div className="inline-flex w-fit items-center gap-2 rounded-full bg-white px-3 py-2 text-xs font-semibold text-gray-600 shadow-sm ring-1 ring-gray-100">
+            {totalUnread} unread
           </div>
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
         {apps.map((app, index) => (
           <div key={app.name} className="h-full">
             <AppTile app={app} index={index} />
@@ -328,10 +243,10 @@ export default function Home() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="rounded-[28px] border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="rounded-3xl border border-gray-100 bg-white px-5 py-5 shadow-sm">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-gray-950">Recent Activity</h2>
+              <h2 className="text-base font-semibold text-gray-900">Recent Activity</h2>
               <p className="mt-1 text-sm text-gray-500">Latest conversations across separated apps.</p>
             </div>
             <MessageSquareText className="h-5 w-5 text-gray-400" />
@@ -374,18 +289,18 @@ export default function Home() {
           </div>
         </div>
 
-        <div className="rounded-[28px] border border-gray-200 bg-white p-5 shadow-sm">
+        <div className="rounded-3xl border border-gray-100 bg-white px-5 py-5 shadow-sm">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-gray-950">App Setup</h2>
+              <h2 className="text-base font-semibold text-gray-900">App Setup</h2>
               <p className="mt-1 text-sm text-gray-500">Connection readiness.</p>
             </div>
             <Plug className="h-5 w-5 text-gray-400" />
           </div>
 
           <div className="mt-5 space-y-4">
-            {apps.map((app) => (
-              <Link key={app.name} to={app.connected ? app.path : '/dashboard/connections'} className="flex items-center justify-between gap-3">
+            {setupApps.map((app) => (
+              <Link key={app.name} to={app.connected ? app.path : app.setupPath} className="flex items-center justify-between gap-3">
                 <span className="min-w-0 text-sm font-semibold text-gray-800">{app.name}</span>
                 {app.connected ? (
                   <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />

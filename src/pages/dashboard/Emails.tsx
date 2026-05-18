@@ -521,7 +521,13 @@ export default function Emails() {
   const [customRecipientList, setCustomRecipientList] = useState('');
   const [inboxSearch, setInboxSearch] = useState('');
   const [campaignContactSearch, setCampaignContactSearch] = useState('');
-  const emailView = location.pathname.endsWith('/template-builder') ? 'template-builder' : 'inbox';
+  const isEmailAppRoute = location.pathname.startsWith('/dashboard/email');
+  const emailInboxPath = isEmailAppRoute ? '/dashboard/email/inbox' : '/dashboard/emails/inbox';
+  const emailTemplatesPath = isEmailAppRoute ? '/dashboard/email/templates' : '/dashboard/emails/template-builder';
+  const emailView =
+    location.pathname.endsWith('/template-builder') || location.pathname.endsWith('/email/templates')
+      ? 'template-builder'
+      : 'inbox';
 
   const campaignContactSearchDeferred = useDeferredValue(campaignContactSearch);
   const activeMessage = useMemo(
@@ -633,10 +639,10 @@ export default function Emails() {
   }, []);
 
   useEffect(() => {
-    if (searchParams.get('setup') === '1') {
+    if (searchParams.get('setup') === '1' || location.pathname.endsWith('/email/setup')) {
       setIsSetupOpen(true);
     }
-  }, [searchParams]);
+  }, [location.pathname, searchParams]);
 
   useEffect(() => {
     if (emailView === 'template-builder' && connection) {
@@ -793,13 +799,13 @@ export default function Emails() {
     setIsCampaignOpen(true);
 
     if (emailView !== 'template-builder') {
-      navigate('/dashboard/emails/template-builder');
+      navigate(emailTemplatesPath);
     }
   };
 
   const closeCampaignComposer = () => {
     if (emailView === 'template-builder') {
-      navigate('/dashboard/emails/inbox');
+      navigate(emailInboxPath);
       return;
     }
 
