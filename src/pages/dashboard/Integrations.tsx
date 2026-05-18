@@ -1348,7 +1348,7 @@ export default function Integrations() {
       connected: Boolean(bootstrap?.channel),
       actionLabel: 'Connect',
       isBrandIcon: true,
-      onAction: () => navigate(bootstrap?.channel ? '/dashboard/channels' : '/onboarding/channel-connection'),
+      onAction: () => navigate('/dashboard/whatsapp/setup'),
     },
     {
       id: 'email-provider',

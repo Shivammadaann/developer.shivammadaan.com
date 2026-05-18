@@ -560,7 +560,7 @@ export default function BusinessProfile() {
             The Business Profile page works on your connected WhatsApp Business phone number. Connect the channel first, then this page will stay synced with the live Meta profile.
           </p>
           <Link
-            to="/onboarding/channel-connection"
+            to="/dashboard/whatsapp/setup"
             className="mt-6 inline-flex items-center gap-2 rounded-xl bg-[#5b45ff] px-4 py-3 text-sm font-medium text-white shadow-lg shadow-[#5b45ff]/30 transition hover:bg-[#4a35e8]"
           >
             Open channel setup

@@ -33,11 +33,9 @@ import {
   Menu,
   Instagram,
   LayoutGrid,
-  ArrowUpRight,
   ChevronDown,
   ChevronRight,
   LogOut,
-  HelpCircle,
   List,
   Package,
   Puzzle,
@@ -49,7 +47,6 @@ import {
   Wallet,
 } from 'lucide-react';
 
-const HELP_CENTER_URL = 'https://connektly.in/help/';
 const SIDEBAR_COLLAPSED_STORAGE_KEY = 'connektly-sidebar-collapsed';
 
 type NavIcon = typeof LayoutGrid;
@@ -84,6 +81,7 @@ type SidebarDropdownItem = {
 };
 
 type SidebarItem = SidebarLinkItem | SidebarDropdownItem;
+type DashboardAppContext = 'home' | 'whatsapp' | 'messenger' | 'instagram' | 'ads' | 'utility';
 
 function isSidebarRouteActive(
   pathname: string,
@@ -112,6 +110,55 @@ function getInitialSidebarCollapsed() {
   return window.innerWidth < 1280;
 }
 
+function getDashboardAppContext(pathname: string): DashboardAppContext {
+  if (pathname === '/dashboard/home' || pathname === '/dashboard') {
+    return 'home';
+  }
+
+  if (
+    pathname.startsWith('/dashboard/inbox/messenger') ||
+    pathname.startsWith('/dashboard/messenger')
+  ) {
+    return 'messenger';
+  }
+
+  if (
+    pathname.startsWith('/dashboard/inbox/instagram') ||
+    pathname.startsWith('/dashboard/instagram')
+  ) {
+    return 'instagram';
+  }
+
+  if (pathname.startsWith('/dashboard/ads') || pathname.startsWith('/dashboard/meta-ads')) {
+    return 'ads';
+  }
+
+  if (
+    pathname.startsWith('/dashboard/whatsapp') ||
+    pathname.startsWith('/dashboard/inbox/whatsapp') ||
+    pathname === '/dashboard/inbox' ||
+    pathname.startsWith('/dashboard/calls') ||
+    pathname.startsWith('/dashboard/templates') ||
+    pathname.startsWith('/dashboard/campaigns') ||
+    pathname.startsWith('/dashboard/broadcasts') ||
+    pathname.startsWith('/dashboard/automations') ||
+    pathname === '/dashboard/flows' ||
+    pathname.startsWith('/dashboard/commerce') ||
+    pathname.startsWith('/dashboard/profile') ||
+    pathname.startsWith('/dashboard/channels') ||
+    pathname.startsWith('/dashboard/channel-status') ||
+    pathname.startsWith('/dashboard/contacts') ||
+    pathname.startsWith('/dashboard/leads') ||
+    pathname.startsWith('/dashboard/crm') ||
+    pathname.startsWith('/dashboard/billing') ||
+    pathname.startsWith('/dashboard/credits/whatsapp')
+  ) {
+    return 'whatsapp';
+  }
+
+  return 'utility';
+}
+
 export default function DashboardLayout() {
   const { bootstrap, setBootstrap } = useAppData();
   const location = useLocation();
@@ -122,33 +169,6 @@ export default function DashboardLayout() {
   const [isWalletMenuOpen, setIsWalletMenuOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
-  const [isContactsLeadsOpen, setIsContactsLeadsOpen] = useState(
-    () =>
-      location.pathname.startsWith('/dashboard/contacts') ||
-      location.pathname.startsWith('/dashboard/leads') ||
-      location.pathname.startsWith('/dashboard/crm'),
-  );
-  const [isInboxOpen, setIsInboxOpen] = useState(
-    () => location.pathname.startsWith('/dashboard/inbox') || location.pathname.startsWith('/dashboard/calls'),
-  );
-  const [isCampaignsOpen, setIsCampaignsOpen] = useState(
-    () =>
-      location.pathname.startsWith('/dashboard/campaigns') ||
-      location.pathname.startsWith('/dashboard/broadcasts') ||
-      location.pathname.startsWith('/dashboard/ads') ||
-      location.pathname.startsWith('/dashboard/meta-ads'),
-  );
-  const [isCommerceOpen, setIsCommerceOpen] = useState(() => location.pathname.startsWith('/dashboard/commerce'));
-  const [isAutomationsOpen, setIsAutomationsOpen] = useState(
-    () =>
-      location.pathname.startsWith('/dashboard/automations') ||
-      location.pathname === '/dashboard/flows',
-  );
-  const [isTemplatesOpen, setIsTemplatesOpen] = useState(
-    () =>
-      location.pathname.startsWith('/dashboard/templates') ||
-      location.pathname.startsWith('/dashboard/emails/template-builder'),
-  );
   const [isSignOutModalOpen, setIsSignOutModalOpen] = useState(false);
   const [apiErrorNotice, setApiErrorNotice] = useState<DashboardApiErrorEventDetail | null>(null);
   const [user, setUser] = useState<SupabaseUser | null>(null);
@@ -166,6 +186,8 @@ export default function DashboardLayout() {
     bootstrap?.profile?.profilePictureUrl || getAuthUserProfilePictureUrl(user);
   const wallet = bootstrap?.wallet;
   const isWalletEnabled = Boolean(wallet?.featureFlags.enablePlatformWallet);
+  const activeDashboardApp = getDashboardAppContext(location.pathname);
+  const shouldShowSidebar = activeDashboardApp !== 'home';
   const notifications = bootstrap?.notifications || [];
   const notificationPreferences =
     bootstrap?.notificationPreferences ||
@@ -502,183 +524,83 @@ export default function DashboardLayout() {
   const isNavItemActive = (item: Pick<SidebarLinkItem, 'path' | 'activePaths' | 'activePrefixes'>) =>
     isSidebarRouteActive(location.pathname, item.path, item.activePaths, item.activePrefixes);
 
-  const navStructure: SidebarItem[] = [
-    { id: 'home', type: 'link', icon: LayoutGrid, label: 'App Drawer', path: '/dashboard/home' },
-    {
-      id: 'contacts-leads',
-      type: 'dropdown',
-      icon: Users,
-      label: 'Contacts & Leads',
-      isOpen: isContactsLeadsOpen,
-      toggle: () => setIsContactsLeadsOpen((current) => !current),
-      children: [
-        {
-          icon: Users,
-          label: 'Contacts',
-          path: '/dashboard/contacts',
-        },
-        {
-          icon: List,
-          label: 'Lead List',
-          path: '/dashboard/leads',
-          activePaths: ['/dashboard/crm/leads'],
-        },
-      ],
-    },
-    {
-      id: 'inbox',
-      type: 'dropdown',
-      icon: MessageSquare,
-      label: 'Inbox',
-      isOpen: isInboxOpen,
-      toggle: () => setIsInboxOpen((current) => !current),
-      children: [
-        {
-          icon: MessageSquare,
-          label: 'WhatsApp Business',
-          path: '/dashboard/inbox/whatsapp',
-        },
-        {
-          icon: MessageCircle,
-          label: 'Messenger Inbox',
-          path: '/dashboard/inbox/messenger',
-        },
-        {
-          icon: Instagram,
-          label: 'Instagram Inbox',
-          path: '/dashboard/inbox/instagram',
-        },
-        {
-          icon: MessageSquare,
-          label: 'All Conversations',
-          path: '/dashboard/inbox',
-        },
-        {
-          icon: Mail,
-          label: 'Email Inbox',
-          path: '/dashboard/inbox/email',
-          activePaths: ['/dashboard/emails/inbox'],
-        },
-        {
-          icon: Phone,
-          label: 'WhatsApp Calls',
-          path: '/dashboard/calls',
-        },
-      ],
-    },
-    {
-      id: 'campaigns',
-      type: 'dropdown',
-      icon: Megaphone,
-      label: 'Campaigns',
-      isOpen: isCampaignsOpen,
-      toggle: () => setIsCampaignsOpen((current) => !current),
-      children: [
-        {
-          icon: Megaphone,
-          label: 'WhatsApp Campaigns',
-          path: '/dashboard/campaigns',
-          activePaths: ['/dashboard/broadcasts'],
-        },
-        {
-          icon: Megaphone,
-          label: 'Overview',
-          path: '/dashboard/ads/meta-ads-manager',
-          sectionLabel: 'Ads',
-          activePaths: ['/dashboard/ads', '/dashboard/meta-ads', '/dashboard/meta-ads/campaigns', '/dashboard/meta-ads/budget', '/dashboard/meta-ads/analytics'],
-        },
-        {
-          icon: MessageSquare,
-          label: 'Create Ad',
-          path: '/dashboard/ads/manager',
-          sectionLabel: 'Ads',
-          activePaths: ['/dashboard/ads/ctwa', '/dashboard/meta-ads/ad-accounts', '/dashboard/meta-ads/connected-pages'],
-        },
-      ],
-    },
-    {
-      id: 'automations',
-      type: 'dropdown',
-      icon: Zap,
-      label: 'Automations',
-      isOpen: isAutomationsOpen,
-      toggle: () => setIsAutomationsOpen((current) => !current),
-      children: [
-        {
-          icon: GitMerge,
-          label: 'Flows',
-          path: '/dashboard/automations/flows',
-          activePaths: ['/dashboard/flows'],
-        },
-        {
-          icon: Zap,
-          label: 'Triggers',
-          path: '/dashboard/automations/triggers',
-          activePaths: ['/dashboard/automations'],
-        },
-      ],
-    },
-    {
-      id: 'commerce',
-      type: 'dropdown',
-      icon: Store,
-      label: 'Commerce',
-      isOpen: isCommerceOpen,
-      toggle: () => setIsCommerceOpen((current) => !current),
-      children: [
-        {
-          icon: Package,
-          label: 'Catalog',
-          path: '/dashboard/commerce/catalog',
-          activePaths: ['/dashboard/commerce'],
-        },
-      ],
-    },
-    {
-      id: 'connections',
+  const navStructure: SidebarItem[] = useMemo(() => {
+    const appDrawerLink: SidebarLinkItem = {
+      id: 'app-drawer',
       type: 'link',
-      icon: Puzzle,
-      label: 'Connections',
-      path: '/dashboard/connections',
-      activePaths: ['/dashboard/integrations', '/dashboard/integrations/meta-lead-capture'],
-      activePrefixes: ['/dashboard/connections', '/dashboard/developer'],
-    },
-    {
-      id: 'channels',
-      type: 'link',
-      icon: Activity,
-      label: 'Channels',
-      path: '/dashboard/channels',
-      activePaths: ['/dashboard/channel-status'],
-      activePrefixes: ['/dashboard/channels'],
-    },
-    {
-      id: 'templates',
-      type: 'dropdown',
-      icon: FileText,
-      label: 'Templates',
-      isOpen: isTemplatesOpen,
-      toggle: () => setIsTemplatesOpen((current) => !current),
-      children: [
-        {
-          icon: FileText,
-          label: 'WhatsApp Templates',
-          path: '/dashboard/templates',
-        },
-        {
-          icon: Mail,
-          label: 'Email Templates',
-          path: '/dashboard/emails/template-builder',
-          activePaths: ['/dashboard/emails'],
-        },
-      ],
-    },
-  ];
+      icon: LayoutGrid,
+      label: 'App Drawer',
+      path: '/dashboard/home',
+    };
+
+    const whatsappNav: SidebarItem[] = [
+      appDrawerLink,
+      { id: 'wa-inbox', type: 'link', icon: MessageSquare, label: 'Inbox', path: '/dashboard/inbox/whatsapp', activePaths: ['/dashboard/inbox', '/dashboard/whatsapp/inbox'] },
+      { id: 'wa-calls', type: 'link', icon: Phone, label: 'Calls', path: '/dashboard/calls' },
+      { id: 'wa-contacts', type: 'link', icon: Users, label: 'Contacts', path: '/dashboard/whatsapp/contacts', activePaths: ['/dashboard/contacts'] },
+      { id: 'wa-leads', type: 'link', icon: List, label: 'Leads', path: '/dashboard/whatsapp/leads', activePaths: ['/dashboard/leads', '/dashboard/crm/leads'] },
+      { id: 'wa-templates', type: 'link', icon: FileText, label: 'Templates', path: '/dashboard/whatsapp/templates', activePaths: ['/dashboard/templates'] },
+      { id: 'wa-campaigns', type: 'link', icon: Megaphone, label: 'Campaigns', path: '/dashboard/whatsapp/campaigns', activePaths: ['/dashboard/campaigns', '/dashboard/broadcasts'] },
+      { id: 'wa-automations', type: 'link', icon: Zap, label: 'Automations', path: '/dashboard/whatsapp/automations', activePrefixes: ['/dashboard/automations'], activePaths: ['/dashboard/flows'] },
+      { id: 'wa-catalog', type: 'link', icon: Store, label: 'Catalog', path: '/dashboard/whatsapp/catalog', activePrefixes: ['/dashboard/commerce'] },
+      { id: 'wa-profile', type: 'link', icon: Activity, label: 'Business Profile', path: '/dashboard/whatsapp/profile', activePaths: ['/dashboard/profile'] },
+      { id: 'wa-wallet', type: 'link', icon: Wallet, label: 'Wallet', path: '/dashboard/whatsapp/wallet', activePaths: ['/dashboard/billing/wallet', '/dashboard/credits/whatsapp'] },
+      { id: 'wa-settings', type: 'link', icon: Puzzle, label: 'WhatsApp Setup', path: '/dashboard/whatsapp/setup', activePrefixes: ['/dashboard/channels'], activePaths: ['/dashboard/channel-status', '/dashboard/connections/whatsapp'] },
+    ];
+
+    const messengerNav: SidebarItem[] = [
+      appDrawerLink,
+      { id: 'messenger-inbox', type: 'link', icon: MessageCircle, label: 'Messenger Inbox', path: '/dashboard/inbox/messenger' },
+      { id: 'messenger-contacts', type: 'link', icon: Users, label: 'Contacts', path: '/dashboard/messenger/contacts' },
+      { id: 'messenger-leads', type: 'link', icon: List, label: 'Leads', path: '/dashboard/messenger/leads', activePaths: ['/dashboard/crm/leads'] },
+      { id: 'messenger-setup', type: 'link', icon: Puzzle, label: 'Messenger Setup', path: '/dashboard/messenger/setup' },
+    ];
+
+    const instagramNav: SidebarItem[] = [
+      appDrawerLink,
+      { id: 'instagram-inbox', type: 'link', icon: Instagram, label: 'Instagram Inbox', path: '/dashboard/inbox/instagram' },
+      { id: 'instagram-contacts', type: 'link', icon: Users, label: 'Contacts', path: '/dashboard/instagram/contacts' },
+      { id: 'instagram-leads', type: 'link', icon: List, label: 'Leads', path: '/dashboard/instagram/leads', activePaths: ['/dashboard/crm/leads'] },
+      { id: 'instagram-setup', type: 'link', icon: Puzzle, label: 'Instagram Setup', path: '/dashboard/instagram/setup' },
+    ];
+
+    const adsNav: SidebarItem[] = [
+      appDrawerLink,
+      { id: 'ads-overview', type: 'link', icon: Megaphone, label: 'Ads Overview', path: '/dashboard/ads/meta-ads-manager', activePaths: ['/dashboard/ads', '/dashboard/meta-ads', '/dashboard/meta-ads/campaigns', '/dashboard/meta-ads/budget', '/dashboard/meta-ads/analytics'] },
+      { id: 'ads-create', type: 'link', icon: MessageSquare, label: 'Create Ad', path: '/dashboard/ads/manager', activePaths: ['/dashboard/ads/ctwa', '/dashboard/meta-ads/ad-accounts', '/dashboard/meta-ads/connected-pages', '/dashboard/meta-ads/leads', '/dashboard/meta-ads/forms'] },
+      { id: 'ads-leads', type: 'link', icon: List, label: 'Lead Capture', path: '/dashboard/ads/lead-capture', activePaths: ['/dashboard/crm/meta-lead-capture', '/dashboard/integrations/meta-lead-capture'] },
+      { id: 'ads-connections', type: 'link', icon: Puzzle, label: 'Ads Setup', path: '/dashboard/ads/setup', activePaths: ['/dashboard/integrations'], activePrefixes: ['/dashboard/connections'] },
+    ];
+
+    const utilityNav: SidebarItem[] = [
+      appDrawerLink,
+      { id: 'utility-connections', type: 'link', icon: Puzzle, label: 'Connections', path: '/dashboard/connections', activePrefixes: ['/dashboard/connections'], activePaths: ['/dashboard/integrations'] },
+      { id: 'utility-notifications', type: 'link', icon: Bell, label: 'Notifications', path: '/dashboard/notifications' },
+      { id: 'utility-developer', type: 'link', icon: Settings, label: 'Developer Tools', path: '/dashboard/developer', activePrefixes: ['/dashboard/developer'] },
+    ];
+
+    switch (activeDashboardApp) {
+      case 'whatsapp':
+        return whatsappNav;
+      case 'messenger':
+        return messengerNav;
+      case 'instagram':
+        return instagramNav;
+      case 'ads':
+        return adsNav;
+      case 'utility':
+        return utilityNav;
+      case 'home':
+      default:
+        return [];
+    }
+  }, [activeDashboardApp]);
 
   return (
     <CallManagerProvider>
       <div className="dashboard-shell flex h-[100dvh] overflow-hidden font-sans">
-      {/* Sidebar (Dark Theme) */}
+      {/* App-specific Sidebar */}
+      {shouldShowSidebar ? (
       <aside
         className={`hidden md:flex flex-col bg-[#111827] text-gray-400 transition-[width] duration-300 z-20 ${
           isDesktopSidebarCollapsed ? 'w-20' : 'w-72'
@@ -911,76 +833,22 @@ export default function DashboardLayout() {
             })}
           </nav>
         </div>
-
-        <div className="p-4 border-t border-gray-800 space-y-1 shrink-0">
-          <NavLink
-            to="/dashboard/settings"
-            onClick={() => setActiveCollapsedDropdown(null)}
-            className={`flex items-center px-3 py-3 rounded-xl hover:bg-gray-800 hover:text-white transition-colors group relative ${
-              isDesktopSidebarCollapsed ? 'justify-center' : ''
-            }`}
-            title="Settings"
-          >
-            <Settings className="w-5 h-5 shrink-0 text-gray-400 group-hover:text-white" />
-            {!isDesktopSidebarCollapsed ? <span className="ml-3 text-sm font-medium">Settings</span> : null}
-            {isDesktopSidebarCollapsed ? (
-              <div className="absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 rounded bg-gray-900 px-2 py-1 text-xs text-white opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                Settings
-              </div>
-            ) : null}
-          </NavLink>
-          <a
-            href={HELP_CENTER_URL}
-            target="_blank"
-            rel="noreferrer"
-            onClick={() => setActiveCollapsedDropdown(null)}
-            className={`flex items-center px-3 py-3 rounded-xl hover:bg-gray-800 hover:text-white transition-colors group relative ${
-              isDesktopSidebarCollapsed ? 'justify-center' : ''
-            }`}
-            title="Help and Support"
-          >
-            <HelpCircle className="w-5 h-5 shrink-0 text-gray-400 group-hover:text-white" />
-            {!isDesktopSidebarCollapsed ? (
-              <>
-                <span className="ml-3 flex-1 text-sm font-medium">Help and Support</span>
-                <ArrowUpRight className="h-4 w-4 shrink-0 text-gray-500 transition group-hover:text-white" aria-hidden="true" />
-              </>
-            ) : null}
-            {isDesktopSidebarCollapsed ? (
-              <div className="absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 rounded bg-gray-900 px-2 py-1 text-xs text-white opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                Help and Support
-              </div>
-            ) : null}
-          </a>
-          <button
-            onClick={() => setIsSignOutModalOpen(true)}
-            className={`w-full flex items-center px-3 py-3 rounded-xl hover:bg-red-500/10 hover:text-red-500 transition-colors group relative text-gray-400 ${
-              isDesktopSidebarCollapsed ? 'justify-center' : ''
-            }`}
-            title="Sign out"
-          >
-            <LogOut className="w-5 h-5 shrink-0 group-hover:text-red-500" />
-            {!isDesktopSidebarCollapsed ? <span className="ml-3 text-sm font-medium">Sign out</span> : null}
-            {isDesktopSidebarCollapsed ? (
-              <div className="absolute left-full top-1/2 z-50 ml-3 -translate-y-1/2 rounded bg-gray-900 px-2 py-1 text-xs text-white opacity-0 pointer-events-none group-hover:opacity-100 transition-opacity whitespace-nowrap">
-                Sign out
-              </div>
-            ) : null}
-          </button>
-        </div>
       </aside>
+      ) : null}
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Header (Dark Theme) */}
         <header className="relative z-[45] h-16 shrink-0 items-center justify-between border-b border-gray-800 bg-[#111827] px-3 sm:px-6 flex">
           <div className="flex min-w-0 items-center flex-1">
-            <button 
-              className="md:hidden p-2 mr-2 text-gray-400 hover:text-white"
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            >
-              <Menu className="w-6 h-6" />
-            </button>
+            {shouldShowSidebar ? (
+              <button
+                className="md:hidden p-2 mr-2 text-gray-400 hover:text-white"
+                onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              >
+                <Menu className="w-6 h-6" />
+              </button>
+            ) : null}
           </div>
 
           <div className="flex items-center gap-3 sm:gap-4">
@@ -1208,14 +1076,14 @@ export default function DashboardLayout() {
                 <div>
                   <p className="text-sm font-semibold">WhatsApp is still disconnected.</p>
                   <p className="text-sm text-amber-800">
-                    Finish onboarding to connect your real WhatsApp account and unlock live inbox, templates, and channel status.
+                    Open WhatsApp setup to connect your real WhatsApp account and unlock live inbox, templates, and channel status.
                   </p>
                 </div>
                 <button
-                  onClick={() => navigate('/onboarding/channel-connection')}
+                  onClick={() => navigate('/dashboard/whatsapp/setup')}
                   className="inline-flex items-center justify-center rounded-xl bg-amber-900 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-amber-950"
                 >
-                  Finish onboarding
+                  Open WhatsApp setup
                 </button>
               </div>
             ) : null}
@@ -1225,7 +1093,7 @@ export default function DashboardLayout() {
       </div>
 
       <AnimatePresence>
-        {isMobileMenuOpen ? (
+        {shouldShowSidebar && isMobileMenuOpen ? (
           <div className="fixed inset-0 z-50 md:hidden">
             <motion.button
               type="button"
@@ -1390,39 +1258,6 @@ export default function DashboardLayout() {
                     return null;
                   })}
                 </nav>
-              </div>
-
-              <div className="space-y-1 border-t border-gray-800 p-3">
-                <NavLink
-                  to="/dashboard/settings"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium text-gray-300 transition hover:bg-gray-800 hover:text-white"
-                >
-                  <Settings className="h-5 w-5 shrink-0 text-gray-400" />
-                  <span>Settings</span>
-                </NavLink>
-                <a
-                  href={HELP_CENTER_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                  className="flex items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium text-gray-300 transition hover:bg-gray-800 hover:text-white"
-                >
-                  <HelpCircle className="h-5 w-5 shrink-0 text-gray-400" />
-                  <span className="min-w-0 flex-1">Help and Support</span>
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-gray-500" aria-hidden="true" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMobileMenuOpen(false);
-                    setIsSignOutModalOpen(true);
-                  }}
-                  className="flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-sm font-medium text-gray-300 transition hover:bg-red-500/10 hover:text-red-400"
-                >
-                  <LogOut className="h-5 w-5 shrink-0" />
-                  <span>Sign out</span>
-                </button>
               </div>
             </motion.aside>
           </div>

@@ -1878,7 +1878,7 @@ export default function Channels() {
         </>
       ) : (
         <Link
-          to="/onboarding/channel-connection"
+          to="/dashboard/whatsapp/setup"
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#2364ff] px-4 py-2.5 text-sm font-medium text-white shadow-lg shadow-[#2364ff]/20 transition duration-200 hover:-translate-y-px hover:bg-[#1d54d9] active:scale-[0.97]"
         >
           <Link2 className="h-4 w-4" />

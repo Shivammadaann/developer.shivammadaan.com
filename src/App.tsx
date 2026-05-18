@@ -116,16 +116,8 @@ const OnboardingRouteGuard = () => {
   }
 
   const requiredPath = getRequiredOnboardingPath(bootstrap);
-  const canAccessOptionalChannelConnection =
-    location.pathname === '/onboarding' &&
-    Boolean(bootstrap?.profile?.onboardingCompleted) &&
-    !bootstrap?.channel;
 
   if (!requiredPath) {
-    if (canAccessOptionalChannelConnection) {
-      return <Outlet />;
-    }
-
     return <Navigate to="/dashboard/home" replace />;
   }
 
@@ -236,6 +228,25 @@ export default function App() {
               <Route path="analytics" element={<Navigate to="/dashboard/home" replace />} />
               <Route path="insights" element={<Insights />} />
               <Route path="calls" element={<Calls />} />
+              <Route path="whatsapp/inbox" element={<Navigate to="/dashboard/inbox/whatsapp" replace />} />
+              <Route path="whatsapp/contacts" element={<Contacts />} />
+              <Route path="whatsapp/leads" element={<LeadList />} />
+              <Route path="whatsapp/templates" element={<Templates />} />
+              <Route path="whatsapp/campaigns" element={<Broadcasts />} />
+              <Route path="whatsapp/automations" element={<Automations />} />
+              <Route path="whatsapp/flows" element={<Flows />} />
+              <Route path="whatsapp/catalog" element={<Catalog />} />
+              <Route path="whatsapp/profile" element={<BusinessProfile />} />
+              <Route path="whatsapp/wallet" element={<WalletBilling />} />
+              <Route path="whatsapp/setup" element={<ChannelConnection />} />
+              <Route path="messenger/inbox" element={<Navigate to="/dashboard/inbox/messenger" replace />} />
+              <Route path="messenger/contacts" element={<Contacts />} />
+              <Route path="messenger/leads" element={<LeadList />} />
+              <Route path="messenger/setup" element={<Channels />} />
+              <Route path="instagram/inbox" element={<Navigate to="/dashboard/inbox/instagram" replace />} />
+              <Route path="instagram/contacts" element={<Contacts />} />
+              <Route path="instagram/leads" element={<LeadList />} />
+              <Route path="instagram/setup" element={<Channels />} />
               <Route path="leads" element={<LeadList />} />
               <Route path="contacts" element={<Contacts />} />
               <Route path="templates" element={<Templates />} />
@@ -244,6 +255,8 @@ export default function App() {
               <Route path="ads" element={<Navigate to="/dashboard/ads/meta-ads-manager" replace />} />
               <Route path="ads/manager" element={<MetaAds />} />
               <Route path="ads/meta-ads-manager" element={<MetaAdsManager />} />
+              <Route path="ads/setup" element={<Integrations />} />
+              <Route path="ads/lead-capture" element={<Integrations />} />
               <Route path="ads/ctwa" element={<Navigate to="/dashboard/ads/manager" replace />} />
               <Route path="meta-ads" element={<Navigate to="/dashboard/ads/meta-ads-manager" replace />} />
               <Route path="meta-ads/ad-accounts" element={<Navigate to="/dashboard/ads/manager" replace />} />
