@@ -1,7 +1,8 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL?.trim() || '/api';
 const META_APP_ID = import.meta.env.VITE_META_APP_ID?.trim() || '';
-// WhatsApp Embedded Signup must use this Meta configuration; other Meta flows keep their own config IDs.
-export const WHATSAPP_ONBOARDING_CONFIG_ID = '959911236622056';
+// WhatsApp Embedded Signup must use its own Meta Login for Business configuration.
+export const WHATSAPP_ONBOARDING_CONFIG_ID =
+  import.meta.env.VITE_META_WHATSAPP_ONBOARDING_CONFIG_ID?.trim() || '';
 const META_CONFIG_ID = WHATSAPP_ONBOARDING_CONFIG_ID;
 const INSTAGRAM_APP_ID =
   META_APP_ID || import.meta.env.VITE_INSTAGRAM_APP_ID?.trim() || '';

@@ -1,4 +1,4 @@
-import { WHATSAPP_ONBOARDING_CONFIG_ID, clientConfig } from './config';
+import { clientConfig } from './config';
 
 declare global {
   interface Window {
@@ -334,7 +334,11 @@ export async function ensureMetaSdkReady() {
 }
 
 export async function beginEmbeddedSignup(options: { flowState?: MetaOAuthFlowState } = {}) {
-  const configId = WHATSAPP_ONBOARDING_CONFIG_ID;
+  const configId = clientConfig.metaLoginConfigurations.whatsappOnboarding?.trim();
+  if (!configId) {
+    throw new Error('WhatsApp Embedded Signup is not configured. Set VITE_META_WHATSAPP_ONBOARDING_CONFIG_ID first.');
+  }
+
   await ensureMetaSdkReady();
   const redirectUri = `${window.location.origin}${window.location.pathname}${window.location.search}`;
   const flowState = options.flowState || 'core_onboarding';
