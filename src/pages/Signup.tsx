@@ -3,8 +3,6 @@ import type { FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { getCachedSession, supabase } from '../lib/supabase';
 import { appApi } from '../lib/api';
-import TurnstileWidget from '../components/TurnstileWidget';
-import { clientConfig, hasTurnstileSiteKey } from '../lib/config';
 import {
   AuthAlert,
   AuthForm,
@@ -51,8 +49,6 @@ export default function Signup() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [captchaResetKey, setCaptchaResetKey] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [oauthLoadingProvider, setOauthLoadingProvider] = useState<OAuthProvider | null>(null);
   const navigate = useNavigate();
@@ -93,11 +89,6 @@ export default function Signup() {
       return;
     }
 
-    if (hasTurnstileSiteKey && !captchaToken) {
-      setError('Security verification is still running. Please try again in a moment.');
-      return;
-    }
-
     setIsLoading(true);
 
     try {
@@ -108,7 +99,6 @@ export default function Signup() {
           data: {
             full_name: name,
           },
-          captchaToken: captchaToken || undefined,
         },
       });
 
@@ -124,8 +114,6 @@ export default function Signup() {
 
       if (data?.user && !data?.session) {
         setError('Success! Please check your email to verify your account before logging in.');
-        setCaptchaToken(null);
-        setCaptchaResetKey((current) => current + 1);
       } else if (data?.user) {
         navigate('/onboarding');
       } else {
@@ -133,7 +121,6 @@ export default function Signup() {
       }
     } catch (err: any) {
       setError(err?.message || 'Failed to sign up. Please try again.');
-      setCaptchaResetKey((current) => current + 1);
     } finally {
       setIsLoading(false);
     }
@@ -141,11 +128,6 @@ export default function Signup() {
 
   const handleOAuthSignup = async (provider: OAuthProvider) => {
     setError('');
-
-    if (hasTurnstileSiteKey && !captchaToken) {
-      setError(`Security verification is still running. Please try ${provider === 'google' ? 'Google' : 'Facebook'} again in a moment.`);
-      return;
-    }
 
     setOauthLoadingProvider(provider);
 
@@ -162,7 +144,6 @@ export default function Signup() {
               }
             : {}),
           ...(provider === 'facebook' ? { scopes: 'email,public_profile' } : {}),
-          ...(captchaToken ? { captchaToken } : {}),
         } as any,
       });
 
@@ -175,7 +156,6 @@ export default function Signup() {
           `Failed to start ${provider === 'google' ? 'Google' : 'Facebook'} sign up. Please try again.`,
       );
       setOauthLoadingProvider(null);
-      setCaptchaResetKey((current) => current + 1);
     }
   };
 
@@ -265,16 +245,6 @@ export default function Signup() {
             <p className="text-xs leading-4 text-[#64748B]">
               By signing up, you agree to Connektly's Terms and Privacy Policy. We may contact you about product updates and workspace setup.
             </p>
-
-            {hasTurnstileSiteKey ? (
-              <TurnstileWidget
-                siteKey={clientConfig.turnstile.siteKey}
-                isLocalhost={clientConfig.turnstile.isLocalhost}
-                token={captchaToken}
-                onTokenChange={setCaptchaToken}
-                resetKey={captchaResetKey}
-              />
-            ) : null}
 
             <PrimaryAuthButton loading={isLoading} disabled={isLoading || !canSubmitSignup} loadingLabel="Creating account...">
               Create account

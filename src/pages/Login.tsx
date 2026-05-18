@@ -5,8 +5,6 @@ import { motion } from 'motion/react';
 import { X } from 'lucide-react';
 import { getCachedSession, supabase } from '../lib/supabase';
 import { appApi } from '../lib/api';
-import TurnstileWidget from '../components/TurnstileWidget';
-import { clientConfig, hasTurnstileSiteKey } from '../lib/config';
 import {
   AuthAlert,
   AuthForm,
@@ -106,14 +104,10 @@ export default function Login() {
   const [email, setEmail] = useState(getRememberedEmail);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
-  const [captchaResetKey, setCaptchaResetKey] = useState(0);
   const [isLoading, setIsLoading] = useState(false);
   const [oauthLoadingProvider, setOauthLoadingProvider] = useState<OAuthProvider | null>(null);
   const [isForgotPasswordOpen, setIsForgotPasswordOpen] = useState(false);
   const [resetEmail, setResetEmail] = useState('');
-  const [forgotPasswordCaptchaToken, setForgotPasswordCaptchaToken] = useState<string | null>(null);
-  const [forgotPasswordCaptchaResetKey, setForgotPasswordCaptchaResetKey] = useState(0);
   const [forgotPasswordMessage, setForgotPasswordMessage] = useState('');
   const [forgotPasswordError, setForgotPasswordError] = useState('');
   const [isSendingResetEmail, setIsSendingResetEmail] = useState(false);
@@ -262,11 +256,6 @@ export default function Login() {
       return;
     }
 
-    if (hasTurnstileSiteKey && !captchaToken) {
-      setError('Security verification is still running. Please try again in a moment.');
-      return;
-    }
-
     setIsLoading(true);
 
     try {
@@ -274,7 +263,6 @@ export default function Login() {
       const loginPromise = supabase.auth.signInWithPassword({
         email,
         password,
-        options: hasTurnstileSiteKey ? { captchaToken: captchaToken || undefined } : undefined,
       });
 
       const timeoutPromise = new Promise((_, reject) =>
@@ -295,7 +283,6 @@ export default function Login() {
     } catch (err: any) {
       await supabase.auth.signOut().catch(() => null);
       setError(err?.message || 'Failed to login. Please check your credentials.');
-      setCaptchaResetKey((current) => current + 1);
     } finally {
       setIsLoading(false);
     }
@@ -403,11 +390,6 @@ export default function Login() {
   const handleOAuthLogin = async (provider: OAuthProvider) => {
     setError('');
 
-    if (hasTurnstileSiteKey && !captchaToken) {
-      setError(`Security verification is still running. Please try ${provider === 'google' ? 'Google' : 'Facebook'} again in a moment.`);
-      return;
-    }
-
     setOauthLoadingProvider(provider);
 
     try {
@@ -423,7 +405,6 @@ export default function Login() {
               }
             : {}),
           ...(provider === 'facebook' ? { scopes: 'email,public_profile' } : {}),
-          ...(captchaToken ? { captchaToken } : {}),
         } as any,
       });
 
@@ -436,7 +417,6 @@ export default function Login() {
           `Failed to start ${provider === 'google' ? 'Google' : 'Facebook'} login. Please try again.`,
       );
       setOauthLoadingProvider(null);
-      setCaptchaResetKey((current) => current + 1);
     }
   };
 
@@ -445,17 +425,11 @@ export default function Login() {
     setForgotPasswordError('');
     setForgotPasswordMessage('');
 
-    if (hasTurnstileSiteKey && !forgotPasswordCaptchaToken) {
-      setForgotPasswordError('Security verification is still running. Please try again in a moment.');
-      return;
-    }
-
     setIsSendingResetEmail(true);
 
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(resetEmail.trim(), {
         redirectTo: `${window.location.origin}/login`,
-        captchaToken: forgotPasswordCaptchaToken || undefined,
       });
 
       if (error) {
@@ -463,11 +437,8 @@ export default function Login() {
       }
 
       setForgotPasswordMessage('Password reset email sent. Please check your inbox.');
-      setForgotPasswordCaptchaToken(null);
-      setForgotPasswordCaptchaResetKey((current) => current + 1);
     } catch (err: any) {
       setForgotPasswordError(err?.message || 'Failed to send password reset email.');
-      setForgotPasswordCaptchaResetKey((current) => current + 1);
     } finally {
       setIsSendingResetEmail(false);
     }
@@ -478,8 +449,6 @@ export default function Login() {
     setResetEmail(email);
     setForgotPasswordError('');
     setForgotPasswordMessage('');
-    setForgotPasswordCaptchaToken(null);
-    setForgotPasswordCaptchaResetKey((current) => current + 1);
   };
 
   const handleUpdatePassword = async (event: FormEvent) => {
@@ -530,8 +499,6 @@ export default function Login() {
     setResetEmail(email);
     setForgotPasswordError('');
     setForgotPasswordMessage('');
-    setForgotPasswordCaptchaToken(null);
-    setForgotPasswordCaptchaResetKey((current) => current + 1);
     setIsForgotPasswordOpen(true);
   };
 
@@ -597,16 +564,6 @@ export default function Login() {
               showCapsLockWarning
               required
             />
-
-            {hasTurnstileSiteKey ? (
-              <TurnstileWidget
-                siteKey={clientConfig.turnstile.siteKey}
-                isLocalhost={clientConfig.turnstile.isLocalhost}
-                token={captchaToken}
-                onTokenChange={setCaptchaToken}
-                resetKey={captchaResetKey}
-              />
-            ) : null}
 
             <PrimaryAuthButton
               loading={isLoading || isPreparingMfa}
@@ -711,15 +668,6 @@ export default function Login() {
                 autoComplete="email"
                 required
               />
-              {hasTurnstileSiteKey ? (
-                <TurnstileWidget
-                  siteKey={clientConfig.turnstile.siteKey}
-                  isLocalhost={clientConfig.turnstile.isLocalhost}
-                  token={forgotPasswordCaptchaToken}
-                  onTokenChange={setForgotPasswordCaptchaToken}
-                  resetKey={forgotPasswordCaptchaResetKey}
-                />
-              ) : null}
               <PrimaryAuthButton
                 loading={isSendingResetEmail}
                 disabled={isSendingResetEmail}
