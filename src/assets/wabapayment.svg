@@ -1,0 +1,25 @@
+<svg width="256" height="256" viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
+  <!-- WhatsApp Green Background -->
+  <defs>
+    <linearGradient id="waGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#25D366"></stop>
+      <stop offset="100%" stop-color="#128C7E"></stop>
+    </linearGradient>
+  </defs>
+
+  <!-- Chat Bubble -->
+  <path d="M128 20C68 20 20 64 20 118c0 22 8 42 22 59l-8 28 29-8c16 10 34 16 55 16 60 0 108-44 108-98S188 20 128 20z" fill="url(#waGradient)"></path>
+
+  <!-- Inner Circle -->
+  <circle cx="128" cy="118" r="70" fill="white"></circle>
+
+  <!-- Payment Icon (₹ Symbol + Card Line) -->
+  <g fill="#25D366">
+    <!-- ₹ Symbol -->
+    <path d="M110 90h36c3 0 5 2 5 5s-2 5-5 5h-8c3 3 5 7 5 11 0 9-7 16-16 16h-2l18 18c2 2 2 5 0 7-2 2-5 2-7 0l-24-24c-1-1-2-3-1-5 1-2 3-3 5-3h9c5 0 9-4 9-9s-4-9-9-9h-15c-3 0-5-2-5-5s2-5 5-5z"></path>
+    
+    <!-- Card Lines -->
+    <rect x="115" y="140" width="40" height="6" rx="3"></rect>
+    <rect x="115" y="152" width="28" height="6" rx="3"></rect>
+  </g>
+</svg>
